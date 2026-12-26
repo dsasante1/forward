@@ -5,7 +5,36 @@ tag (see [docs/releasing.md](docs/releasing.md)): `forward-mcp` from `mcp-v*`, t
 extension from `v*`, the docs-ci Action from `docs-ci-v*`. The Forward GitHub Action is
 released with `forward-mcp` and shares its tag.
 
-## VS Code extension 0.7.0 — 2026-11-22
+## forward-mcp — Unreleased
+
+### Changed
+
+- New records get collision-resistant ids (`<prefix>_<time><10 random chars>`, 50 bits from the
+  platform CSPRNG), so two people creating a record in the same millisecond on different branches
+  no longer pick the same filename. Existing ids of any shape stay valid.
+- Tools that act on one element (`get_documentation`, `write_documentation`,
+  `remove_documentation`, `set_element_image`) read just that element through the new
+  `GET /elements/:id` instead of the whole design collection.
+- The project timeline is cached per repository and rebuilt only when HEAD, a pending `.forward/`
+  file, the author or `.mailmap` changes, so `forward serve` stops replaying `git log` on every
+  canvas poll. The canvas also shares one `/infra` read between its infrastructure and ER views.
+- `import_design_from_code` fetches up to 4 page images at once instead of one by one, and sizes
+  `data:` URLs before decoding them.
+- `FORWARD_PERF=1 forward serve` logs request count, errors and average/maximum latency once a
+  minute.
+
+### Fixed
+
+- A percent-encoded `data:` image under 5 MB is no longer skipped as too large during capture.
+
+### Security
+
+- The bundled canvas uses dompurify 3.5.2 (CVE-2026-144292, CVE-2026-155438, CVE-2026-140391) and
+  es-toolkit 1.54.0 (CVE-2026-144776). The MCP SDK's development dependencies (cross-spawn, hono,
+  `@hono/node-server`, express-rate-limit) are updated too; the published package bundles none of
+  them.
+
+## VS Code extension 0.7.0 — 2026-12-26
 
 ### Added
 
@@ -20,11 +49,20 @@ released with `forward-mcp` and shares its tag.
 - Secondary text in every theme meets WCAG AA (the light themes were as low as 2:1), every
   control shares one keyboard-focus ring, and accent tints follow the theme's accent colour.
 - The History view on a light theme uses that theme's colours instead of Paper's beige.
+- New infrastructure nodes, edges, flows, agents and MCP servers get collision-resistant ids, as in
+  forward-mcp above.
+- The History view and catch-up are faster: the extension reuses the cached project timeline
+  instead of running `git log` in the extension host on every refresh.
 
 ### Fixed
 
 - Editing a task in the canvas no longer clears its due date.
 - A code block in an endpoint doc no longer breaks that endpoint's doc diff.
+
+### Security
+
+- The canvas webview ignores messages from any origin but its own.
+- The bundled canvas uses dompurify 3.5.2 and es-toolkit 1.54.0 (see forward-mcp above).
 
 ## forward-mcp 0.7.0 — 2026-11-15
 
