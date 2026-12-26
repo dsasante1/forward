@@ -13136,6 +13136,18 @@ function pageFrameId(origin) {
 }
 var MAX_IMPORT_ELEMENTS = 5e3;
 
+// ../../packages/shared/dist/ids.js
+var ID_RANDOM_CHARS = 10;
+var ALPHABET = "0123456789abcdefghijklmnopqrstuv";
+function newId(prefix) {
+  const bytes = new Uint8Array(ID_RANDOM_CHARS);
+  globalThis.crypto.getRandomValues(bytes);
+  let rand = "";
+  for (const b of bytes)
+    rand += ALPHABET[b & 31];
+  return `${prefix}_${Date.now().toString(36)}${rand}`;
+}
+
 // ../../packages/shared/dist/tasks.js
 function nextTaskKey(existing) {
   let max = 0;
@@ -13332,7 +13344,7 @@ function collectionOf(relPath) {
 }
 
 // ../../packages/shared/dist/repo/store.js
-import { createHash as createHash2, randomBytes, randomUUID } from "node:crypto";
+import { createHash as createHash2, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join as join2 } from "node:path";
 var RepoError = class extends Error {
@@ -14103,7 +14115,7 @@ var RepoStore = class {
       infraFlows: this.readAll("infraFlows", InfraFlow)
     });
     const cp = Checkpoint.parse({
-      id: `cp_${randomUUID()}`,
+      id: newId("cp"),
       ...clean,
       author: this.author,
       changes: changesOf(snapshot),

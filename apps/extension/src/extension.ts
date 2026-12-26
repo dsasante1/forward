@@ -16,6 +16,7 @@ import {
   applyTaskChange,
   digest,
   flattenTimelines,
+  newId,
   newTask,
   withoutBinding,
   type ApiBinding,
@@ -550,7 +551,7 @@ async function addInfraNode(): Promise<void> {
     /* only the tiling slot is lost; the save below reports a real problem */
   }
   const node: InfraNode = {
-    id: `infra_${Date.now().toString(36)}`,
+    id: newId("infra"),
     kind: InfraKind.parse(kind),
     label: label.trim(),
     ...(tech.trim() ? { tech: tech.trim() } : {}),
@@ -610,7 +611,7 @@ async function addMcpServer(): Promise<void> {
     /* only the tiling slot is lost; the save below reports a real problem */
   }
   const server = McpServerNode.parse({
-    id: `mcp_${Date.now().toString(36)}`,
+    id: newId("mcp"),
     label: label.trim(),
     transport: McpTransport.parse(transport),
     origin: McpOrigin.parse(origin),
@@ -664,7 +665,7 @@ async function addAgent(): Promise<void> {
     /* only the tiling slot is lost; the save below reports a real problem */
   }
   const agent = AgentNode.parse({
-    id: `agent_${Date.now().toString(36)}`,
+    id: newId("agent"),
     label: label.trim(),
     ...(model.trim() ? { model: model.trim() } : {}),
     systemPrompt,
@@ -792,7 +793,7 @@ async function linkInfraNodes(): Promise<void> {
   if (label === undefined) return;
 
   const edge: InfraEdge = {
-    id: `edge_${Date.now().toString(36)}`,
+    id: newId("edge"),
     from: from.id,
     to: to.id,
     ...(label.trim() ? { label: label.trim() } : {}),
@@ -943,7 +944,7 @@ async function addFlow(): Promise<void> {
   }
 
   const flow: InfraFlow = InfraFlow.parse({
-    id: `flow_${Date.now().toString(36)}`,
+    id: newId("flow"),
     name: name.trim(),
     description,
     steps,

@@ -7,6 +7,7 @@
 // `updatedAt` stamped. Persisting the result is the caller's job.
 // --------------------------------------------------------------------------
 
+import { newId } from "./ids.js";
 import {
   Task,
   type TaskActivity,
@@ -41,20 +42,12 @@ function now(): string {
   return new Date().toISOString();
 }
 
-function genId(prefix: string): string {
-  const rand =
-    typeof globalThis.crypto?.randomUUID === "function"
-      ? globalThis.crypto.randomUUID()
-      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  return `${prefix}_${rand}`;
-}
-
 /** Build one activity entry stamped to the actor + now. */
 function entry(
   actor: string,
   partial: Omit<TaskActivity, "id" | "actor" | "at">,
 ): TaskActivity {
-  return { id: genId("act"), actor, at: now(), ...partial };
+  return { id: newId("act"), actor, at: now(), ...partial };
 }
 
 /**
@@ -101,7 +94,7 @@ export function newTask(
   const stamp = now();
   return Task.parse({
     ...input,
-    id: input.id ?? genId("task"),
+    id: input.id ?? newId("task"),
     key: nextTaskKey(opts.existingKeys ?? []),
     reporter: input.reporter ?? opts.actor,
     activity: [entry(opts.actor, { kind: "event", verb: "created this task" })],
