@@ -136,6 +136,11 @@ export class ServerSource implements CanvasSource {
     for (const run of this.loops.get(resource) ?? []) run();
   }
 
+  /**
+   * One /infra read shared by the infra and entity loops for 100 ms. Every
+   * write below that can change /infra drops it (after the write lands), so a
+   * read started before the canvas's own save is never reused after it.
+   */
   private fetchInfraBundle(cfg: api.ApiConfig): Promise<api.InfraBundle> {
     const now = Date.now();
     if (this.infraBundle && this.infraBundle.until >= now) return this.infraBundle.value;
@@ -334,6 +339,7 @@ export class ServerSource implements CanvasSource {
 
   async restoreCheckpoint(checkpointId: string): Promise<void> {
     await api.restoreCheckpoint(await this.cfg(), checkpointId);
+    this.infraBundle = undefined;
   }
 
   async deleteCheckpoint(checkpointId: string): Promise<void> {
@@ -391,42 +397,52 @@ export class ServerSource implements CanvasSource {
 
   async deleteElement(elementId: string): Promise<void> {
     await api.deleteElement(await this.cfg(), elementId);
+    this.infraBundle = undefined;
   }
 
   async saveInfraNode(node: InfraNode): Promise<void> {
     await api.saveInfraNode(await this.cfg(), node);
+    this.infraBundle = undefined;
   }
 
   async deleteInfraNode(nodeId: string): Promise<void> {
     await api.deleteInfraNode(await this.cfg(), nodeId);
+    this.infraBundle = undefined;
   }
 
   async saveInfraEdge(edge: InfraEdge): Promise<void> {
     await api.saveInfraEdge(await this.cfg(), edge);
+    this.infraBundle = undefined;
   }
 
   async deleteInfraEdge(edgeId: string): Promise<void> {
     await api.deleteInfraEdge(await this.cfg(), edgeId);
+    this.infraBundle = undefined;
   }
 
   async saveInfraFlow(flow: InfraFlow): Promise<void> {
     await api.saveInfraFlow(await this.cfg(), flow);
+    this.infraBundle = undefined;
   }
 
   async deleteInfraFlow(flowId: string): Promise<void> {
     await api.deleteInfraFlow(await this.cfg(), flowId);
+    this.infraBundle = undefined;
   }
 
   async saveEntity(entity: Entity): Promise<void> {
     await api.saveEntity(await this.cfg(), entity);
+    this.infraBundle = undefined;
   }
 
   async deleteEntity(entityId: string): Promise<void> {
     await api.deleteEntity(await this.cfg(), entityId);
+    this.infraBundle = undefined;
   }
 
   async saveEntityRelation(relation: EntityRelation): Promise<void> {
     await api.saveEntityRelation(await this.cfg(), relation);
+    this.infraBundle = undefined;
   }
 
   async saveAgentNode(agent: AgentNode): Promise<void> {
@@ -447,6 +463,7 @@ export class ServerSource implements CanvasSource {
 
   async deleteEntityRelation(relationId: string): Promise<void> {
     await api.deleteEntityRelation(await this.cfg(), relationId);
+    this.infraBundle = undefined;
   }
 
   async saveTask(task: Task): Promise<void> {
