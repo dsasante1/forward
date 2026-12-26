@@ -34,7 +34,7 @@ export function thirdPartyNotices(files, baseDir, artifact) {
       const pkg = JSON.parse(readFileSync(`${dir}/package.json`, "utf8"));
       const texts = readdirSync(dir)
         .filter((f) => LICENSE_FILE.test(f))
-        .sort()
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
         .map((f) => readFileSync(`${dir}/${f}`, "utf8").trim());
       const license = typeof pkg.license === "string" ? pkg.license : JSON.stringify(pkg.license ?? "UNKNOWN");
       return { id: `${pkg.name}@${pkg.version}`, license, texts };

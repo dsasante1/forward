@@ -81,6 +81,15 @@ export function fileNameForId(id: string): string {
   return `_h${createHash("sha256").update(id).digest("hex").slice(0, 32)}`;
 }
 
+/**
+ * Sort comparator for filenames: plain UTF-16 code-unit order, exactly what a
+ * bare `.sort()` does, spelled out so the ordering is explicit. Not
+ * `localeCompare`: listings must order the same on every machine and locale.
+ */
+export function byCodeUnit(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** Absolute path of the `.forward/` directory under a repository root. */
 export function forwardDir(root: string): string {
   return join(root, FORWARD_DIR);

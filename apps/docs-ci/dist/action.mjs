@@ -13340,6 +13340,9 @@ function fileNameForId(id) {
     return `_${encoded}`;
   return `_h${createHash("sha256").update(id).digest("hex").slice(0, 32)}`;
 }
+function byCodeUnit(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 function collectionDir(root, key) {
   return join(root, FORWARD_DIR, COLLECTIONS[key]);
 }
@@ -14200,7 +14203,7 @@ var RepoStore = class {
     const dir = assetsDir(this.root);
     let names;
     try {
-      names = readdirSync(dir).filter((n) => AssetName.safeParse(n).success).sort();
+      names = readdirSync(dir).filter((n) => AssetName.safeParse(n).success).sort(byCodeUnit);
     } catch {
       return [];
     }
@@ -14426,14 +14429,14 @@ function readJson(file2) {
 }
 function listJson(dir) {
   try {
-    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isFile() && d.name.endsWith(".json")).map((d) => d.name).sort();
+    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isFile() && d.name.endsWith(".json")).map((d) => d.name).sort(byCodeUnit);
   } catch {
     return [];
   }
 }
 function listDirs(dir) {
   try {
-    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(byCodeUnit);
   } catch {
     return [];
   }

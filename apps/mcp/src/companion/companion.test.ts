@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -262,6 +262,7 @@ describe("forward-capture main.js, built and run", () => {
         banner: { js: "import { createRequire as __r } from 'node:module'; const require = __r(import.meta.url);" },
         logLevel: "silent",
       });
+      expect(existsSync(join(root, "dist", "main.js"))).toBe(true);
     }
     main = join(dir, "big", "dist", "main.js");
   }, 60_000);

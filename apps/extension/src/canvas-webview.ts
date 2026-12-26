@@ -84,6 +84,9 @@ const pending = new Map<
 const channels = new Map<string, (data: unknown) => void>();
 
 window.addEventListener("message", (e: MessageEvent) => {
+  // The extension host's messages are relayed by VS Code's own webview frame,
+  // which shares this document's origin; drop anything posted by another one.
+  if (e.origin !== window.location.origin) return;
   const msg = e.data as HostMessage;
   if (msg?.kind === "rpc-result") {
     const p = pending.get(msg.id);
