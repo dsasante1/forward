@@ -34,7 +34,21 @@ released with `forward-mcp` and shares its tag.
   `@hono/node-server`, express-rate-limit) are updated too; the published package bundles none of
   them.
 
-## VS Code extension 0.7.0 — 2026-12-26
+## VS Code extension 0.7.1 — Unreleased
+
+### Changed
+
+- Records created from the extension and its canvas (design elements, infrastructure, flows,
+  entities, agents, MCP servers) get collision-resistant ids, as in forward-mcp above.
+- The History view and catch-up are faster: the extension reuses the cached project timeline
+  instead of running `git log` in the extension host on every refresh.
+
+### Security
+
+- The canvas webview ignores messages from any origin but its own.
+- The bundled canvas uses dompurify 3.5.2 and es-toolkit 1.54.0 (see forward-mcp above).
+
+## VS Code extension 0.7.0 — 2026-11-22
 
 ### Added
 
@@ -49,20 +63,11 @@ released with `forward-mcp` and shares its tag.
 - Secondary text in every theme meets WCAG AA (the light themes were as low as 2:1), every
   control shares one keyboard-focus ring, and accent tints follow the theme's accent colour.
 - The History view on a light theme uses that theme's colours instead of Paper's beige.
-- New infrastructure nodes, edges, flows, agents and MCP servers get collision-resistant ids, as in
-  forward-mcp above.
-- The History view and catch-up are faster: the extension reuses the cached project timeline
-  instead of running `git log` in the extension host on every refresh.
 
 ### Fixed
 
 - Editing a task in the canvas no longer clears its due date.
 - A code block in an endpoint doc no longer breaks that endpoint's doc diff.
-
-### Security
-
-- The canvas webview ignores messages from any origin but its own.
-- The bundled canvas uses dompurify 3.5.2 and es-toolkit 1.54.0 (see forward-mcp above).
 
 ## forward-mcp 0.7.0 — 2026-11-15
 
