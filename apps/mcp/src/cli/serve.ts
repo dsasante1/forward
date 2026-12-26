@@ -18,6 +18,7 @@ const TYPES: Record<string, string> = {
 };
 
 const MAX_BODY = 16 * 1024 * 1024;
+const PERF = process.env.FORWARD_PERF === "1";
 
 export interface ServeOptions {
   root: string;
@@ -44,6 +45,11 @@ export function serve(opts: ServeOptions): Promise<{ url: string; close: () => v
   const store = new RepoStore(opts.root, { author: resolveAuthor(opts.root) });
   const manifest = store.manifest();
   const router = createRepoRouter(store);
+  let perfStarted = Date.now();
+  let perfRequests = 0;
+  let perfErrors = 0;
+  let perfDurationMs = 0;
+  let perfMaxMs = 0;
   const token = randomBytes(24).toString("base64url");
   const apiPrefix = `/projects/${encodeURIComponent(manifest.id)}`;
 
@@ -56,6 +62,7 @@ export function serve(opts: ServeOptions): Promise<{ url: string; close: () => v
 
     const url = new URL(req.url ?? "/", "http://local");
     if (url.pathname === apiPrefix || url.pathname.startsWith(`${apiPrefix}/`)) {
+      const started = PERF ? Date.now() : 0;
       if (!authorized(req.headers.authorization, token)) {
         return send(res, 401, { message: "Missing or wrong session token." });
       }
@@ -67,6 +74,19 @@ export function serve(opts: ServeOptions): Promise<{ url: string; close: () => v
       }
       const rest = url.pathname.slice(apiPrefix.length) || "/";
       const out = await router({ method: req.method ?? "GET", path: `${rest}${url.search}`, body });
+      if (PERF) {
+        const duration = Date.now() - started;
+        perfRequests++;
+        if (out.status >= 400) perfErrors++;
+        perfDurationMs += duration;
+        perfMaxMs = Math.max(perfMaxMs, duration);
+        const now = Date.now();
+        if (now - perfStarted >= 60_000) {
+          console.error(`[forward:perf] api requests=${perfRequests} errors=${perfErrors} avgMs=${(perfDurationMs / Math.max(1, perfRequests)).toFixed(1)} maxMs=${perfMaxMs}`);
+          perfStarted = now;
+          perfRequests = perfErrors = perfDurationMs = perfMaxMs = 0;
+        }
+      }
       res.setHeader("Cache-Control", "no-store");
       if (out.status === 204) {
         res.writeHead(204).end();

@@ -157,6 +157,26 @@ interface FileChange {
  */
 export function projectTimeline(root: string, limit = 500): ProjectTimelineEvent[] {
   if (!isGitRepo(root)) return [];
+  // Git history is expensive to replay on every canvas heartbeat. The commit
+  // hash covers committed changes; status plus the mtimes of changed files
+  // covers worktree edits (including repeated edits while a file stays dirty).
+  const head = git(root, ["rev-parse", "HEAD"]) ?? "";
+  const status = git(root, ["status", "--porcelain=v1", "-uall", "-z", "--", FORWARD_DIR]) ?? "";
+  const pendingEntries = status.split("\0").filter((entry) => entry.length >= 4);
+  const signature = pendingEntries.map((entry) => {
+    const path = entry.slice(3);
+    try {
+      const st = statSync(join(root, path), { bigint: true });
+      return `${entry}:${st.mtimeNs}:${st.size}`;
+    } catch {
+      return `${entry}:deleted`;
+    }
+  }).join("\0");
+  const mailmap = mtimeOf(join(root, ".mailmap"));
+  const cacheKey = `${head}\0${signature}\0${resolveAuthor(root)}\0${mailmap}`;
+  const cached = timelineCache.get(`${root}\0${limit}`);
+  if (cached?.key === cacheKey) return cached.events.map((event) => ({ ...event }));
+
   const commits: Array<{ author: string; at: number; subject: string; files: FileChange[] }> = [];
   const log = git(root, [
     "log",
@@ -191,7 +211,6 @@ export function projectTimeline(root: string, limit = 500): ProjectTimelineEvent
   }
 
   // Working-tree changes not yet committed.
-  const status = git(root, ["status", "--porcelain=v1", "-uall", "-z", "--", FORWARD_DIR]);
   const pending: FileChange[] = [];
   for (const entry of (status ?? "").split("\0")) {
     if (entry.length < 4) continue;
@@ -213,8 +232,12 @@ export function projectTimeline(root: string, limit = 500): ProjectTimelineEvent
     events.push({ ...e, seq: ++seq });
   }
 
-  return events.sort((a, b) => b.timestamp - a.timestamp || b.seq - a.seq);
+  const sorted = events.sort((a, b) => b.timestamp - a.timestamp || b.seq - a.seq);
+  timelineCache.set(`${root}\0${limit}`, { key: cacheKey, events: sorted });
+  return sorted.map((event) => ({ ...event }));
 }
+
+const timelineCache = new Map<string, { key: string; events: ProjectTimelineEvent[] }>();
 
 function relOf(path: string | undefined): string | undefined {
   const prefix = `${FORWARD_DIR}/`;

@@ -65,6 +65,8 @@ export class ServerSource implements CanvasSource {
   private lastTasksJson = "";
   private lastCheckpointsJson = "";
   private lastTimelineJson = "";
+  /** Coalesce the independently subscribed infra/flow/entity reads. */
+  private infraBundle?: { until: number; value: Promise<api.InfraBundle> };
   /** Connection health, driven by the primary (elements) poll loop. Optimistic
    * until the first failure so the indicator doesn't flicker on mount. */
   private status: ConnectionStatus = "online";
@@ -128,7 +130,21 @@ export class ServerSource implements CanvasSource {
    * are `guarded`, so a burst of events while a fetch is in flight collapses.
    */
   notifyChange(resource: RealtimeResource): void {
+    if (resource === "infra" || resource === "flows" || resource === "entities") {
+      this.infraBundle = undefined;
+    }
     for (const run of this.loops.get(resource) ?? []) run();
+  }
+
+  private fetchInfraBundle(cfg: api.ApiConfig): Promise<api.InfraBundle> {
+    const now = Date.now();
+    if (this.infraBundle && this.infraBundle.until >= now) return this.infraBundle.value;
+    const value = api.fetchInfraBundle(cfg);
+    this.infraBundle = { until: now + 100, value };
+    void value.catch(() => {
+      if (this.infraBundle?.value === value) this.infraBundle = undefined;
+    });
+    return value;
   }
 
   /** Register a loop's tick under the realtime resources it refreshes. */
@@ -195,11 +211,12 @@ export class ServerSource implements CanvasSource {
   subscribeEntities(onChange: (snapshot: EntitySnapshot) => void): () => void {
     const tick = async () => {
       try {
-        const snapshot = await api.fetchEntities(await this.cfg());
-        const json = JSON.stringify(snapshot);
+        const snapshot = await this.fetchInfraBundle(await this.cfg());
+        const entities = { entities: snapshot.entities, relations: snapshot.relations };
+        const json = JSON.stringify(entities);
         if (json !== this.lastEntityJson) {
           this.lastEntityJson = json;
-          onChange(snapshot);
+          onChange(entities);
         }
       } catch (err) {
         console.warn("[server-source] entities poll failed:", err);
@@ -337,10 +354,7 @@ export class ServerSource implements CanvasSource {
 
   private async fetchInfra(): Promise<InfraSnapshot> {
     const cfg = await this.cfg();
-    const [{ nodes, edges }, flows] = await Promise.all([
-      api.fetchInfra(cfg),
-      api.fetchFlows(cfg),
-    ]);
+    const { nodes, edges, flows } = await this.fetchInfraBundle(cfg);
     return { nodes, edges, flows };
   }
 

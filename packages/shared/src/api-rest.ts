@@ -185,6 +185,14 @@ export async function fetchElements(cfg: ApiConfig): Promise<DesignElement[]> {
   return parseAll(raw, DesignElement);
 }
 
+/** Fetch one element without reading and parsing the whole design collection. */
+export async function fetchElement(cfg: ApiConfig, id: string): Promise<DesignElement | undefined> {
+  const raw = await get<unknown | undefined>(cfg, `/elements/${encodeURIComponent(id)}`);
+  if (raw === undefined) return undefined;
+  const parsed = DesignElement.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** Upsert an element's geometry/style — NOT its `apiBinding` (the server owns
  * that via bind()/unbind(); the `SaveableElement` param makes sending one a
  * compile error). Returns the server's persisted copy, whose server-owned fields
@@ -366,19 +374,38 @@ interface InfraResponse {
   relations: unknown[];
 }
 
-export async function fetchInfra(
-  cfg: ApiConfig,
-): Promise<{ nodes: InfraNode[]; edges: InfraEdge[] }> {
+export interface InfraBundle {
+  nodes: InfraNode[];
+  edges: InfraEdge[];
+  flows: InfraFlow[];
+  entities: Entity[];
+  relations: EntityRelation[];
+}
+
+/** Read the complete graph payload in one request and validate each layer. */
+export async function fetchInfraBundle(cfg: ApiConfig): Promise<InfraBundle> {
   const body = await get<InfraResponse>(cfg, "/infra");
   return {
     nodes: parseAll(body?.nodes ?? [], InfraNode),
     edges: parseAll(body?.edges ?? [], InfraEdge),
+    flows: parseAll(body?.flows ?? [], InfraFlow),
+    entities: parseAll(body?.entities ?? [], Entity),
+    relations: parseAll(body?.relations ?? [], EntityRelation),
+  };
+}
+
+export async function fetchInfra(
+  cfg: ApiConfig,
+): Promise<{ nodes: InfraNode[]; edges: InfraEdge[] }> {
+  const body = await fetchInfraBundle(cfg);
+  return {
+    nodes: body.nodes,
+    edges: body.edges,
   };
 }
 
 export async function fetchFlows(cfg: ApiConfig): Promise<InfraFlow[]> {
-  const body = await get<InfraResponse>(cfg, "/infra");
-  return parseAll(body?.flows ?? [], InfraFlow);
+  return (await fetchInfraBundle(cfg)).flows;
 }
 
 export async function saveInfraNode(
@@ -433,10 +460,10 @@ export async function deleteInfraFlow(
 export async function fetchEntities(
   cfg: ApiConfig,
 ): Promise<{ entities: Entity[]; relations: EntityRelation[] }> {
-  const body = await get<InfraResponse>(cfg, "/infra");
+  const body = await fetchInfraBundle(cfg);
   return {
-    entities: parseAll(body?.entities ?? [], Entity),
-    relations: parseAll(body?.relations ?? [], EntityRelation),
+    entities: body.entities,
+    relations: body.relations,
   };
 }
 

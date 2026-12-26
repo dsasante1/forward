@@ -58,6 +58,7 @@ import {
   deleteTask,
   fetchAgents,
   fetchCheckpoints,
+  fetchElement,
   fetchElements,
   fetchEntities,
   fetchFlows,
@@ -597,7 +598,7 @@ server.registerTool(
   },
   async ({ elementId }) => {
     try {
-      const el = (await fetchElements(getConfig())).find((e) => e.id === elementId);
+      const el = await fetchElement(getConfig(), elementId);
       if (!el) return fail(`No design element with id "${elementId}".`);
       return ok(el.apiBinding ?? null);
     } catch (err) {
@@ -632,7 +633,7 @@ server.registerTool(
     try {
       const cfg = getConfig();
       const existed = Boolean(
-        (await fetchElements(cfg)).find((e) => e.id === elementId)?.apiBinding,
+        (await fetchElement(cfg, elementId))?.apiBinding,
       );
       const binding = ApiBinding.parse(fields);
       await bindApiToElement(cfg, elementId, binding, {
@@ -667,8 +668,7 @@ server.registerTool(
       const cfg = getConfig();
       // Snapshot the endpoint's title before removing so the timeline can still
       // label the deletion (its binding is about to be gone).
-      const title = (await fetchElements(cfg)).find((e) => e.id === elementId)
-        ?.apiBinding?.title;
+      const title = (await fetchElement(cfg, elementId))?.apiBinding?.title;
       await unbindApiFromElement(cfg, elementId, {
         version: new Date().toISOString(),
         author: AGENT,
@@ -1647,7 +1647,7 @@ server.registerTool(
       const cfg = getConfig();
       if (remove) {
         if (!elementId) return fail("remove:true needs elementId.");
-        const current = (await fetchElements(cfg)).find((e) => e.id === elementId);
+        const current = await fetchElement(cfg, elementId);
         if (!current) return fail(`No design element "${elementId}".`);
         if (!current.style?.image) return ok({ id: elementId, action: "unchanged", note: "It had no image." });
         const { image: _drop, ...style } = current.style;
@@ -1661,7 +1661,7 @@ server.registerTool(
       const label = alt ?? (path.split(/[\\/]/).pop() ?? "").replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").trim();
       const image = { asset: info.name, fit: fit ?? "cover", naturalWidth: info.width, naturalHeight: info.height, alt: label };
       if (elementId) {
-        const current = (await fetchElements(cfg)).find((e) => e.id === elementId);
+        const current = await fetchElement(cfg, elementId);
         if (!current) return fail(`No design element "${elementId}".`);
         if (current.type === "text") return fail("A text element can't hold an image; use a rectangle, ellipse or frame.");
         await saveElement(cfg, withoutBinding({ ...current, style: { ...(current.style ?? {}), image } }));
