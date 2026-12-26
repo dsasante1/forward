@@ -5,6 +5,27 @@ tag (see [docs/releasing.md](docs/releasing.md)): `forward-mcp` from `mcp-v*`, t
 extension from `v*`, the docs-ci Action from `docs-ci-v*`. The Forward GitHub Action is
 released with `forward-mcp` and shares its tag.
 
+## VS Code extension 0.7.0 — 2026-11-22
+
+### Added
+
+- The canvas from forward-mcp 0.7.0 below: the History view runs vertically or horizontally,
+  filters by a date range and compares events side by side; the inspector's Docs tab;
+  multi-select, Group and Ungroup in the layers tree; keyboard zoom; the Cloud, Sage and Blossom
+  light themes; the full-canvas task tracker that opens on the timeline; declared people in the
+  People view.
+
+### Changed
+
+- Secondary text in every theme meets WCAG AA (the light themes were as low as 2:1), every
+  control shares one keyboard-focus ring, and accent tints follow the theme's accent colour.
+- The History view on a light theme uses that theme's colours instead of Paper's beige.
+
+### Fixed
+
+- Editing a task in the canvas no longer clears its due date.
+- A code block in an endpoint doc no longer breaks that endpoint's doc diff.
+
 ## forward-mcp 0.7.0 — 2026-11-15
 
 ### Added
