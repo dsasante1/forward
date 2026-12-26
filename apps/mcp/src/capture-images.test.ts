@@ -55,4 +55,43 @@ describe("resolveCaptureImages", () => {
     expect(report.stored).toBe(1);
     expect(report.skipped).toEqual([{ src: "http://x/2.png", reason: "over the 1-image limit" }]);
   });
+
+  it("fetches distinct images with bounded concurrency", async () => {
+    let active = 0;
+    let peak = 0;
+    const fetch = vi.fn(async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active--;
+      return new Response(Buffer.from(PNG, "base64"));
+    });
+    const store: StoreImage = async () => ({ name: `${"a".repeat(64)}.png`, width: 1, height: 1 });
+    const snap = snapshot(Array.from({ length: 12 }, (_, i) => img(`http://x/${i}.png`)));
+    const report = await resolveCaptureImages([snap], { store, fetch: fetch as unknown as typeof globalThis.fetch });
+    expect(report.stored).toBe(12);
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(4);
+  });
+
+  it("does not apply the base64 bound to a percent-encoded data URL under 5 MB", async () => {
+    const store = vi.fn<StoreImage>(async () => ({ name: `${"c".repeat(64)}.svg`, width: 10, height: 10 }));
+    // 7.5 MB of URL text that decodes to 2.5 MB: over the base64 early bound, under the real limit.
+    const snap = {
+      root: { tag: "body", rect: { x: 0, y: 0, w: 100, h: 100 }, children: [img(`data:image/svg+xml,${"%41".repeat(2_500_000)}`)] },
+    } as unknown as CaptureSnapshot;
+    const report = await resolveCaptureImages([snap], { store });
+    expect(store).toHaveBeenCalledOnce();
+    expect(report.stored).toBe(1);
+  });
+
+  it("rejects oversized data URLs before calling the store", async () => {
+    const store = vi.fn<StoreImage>(async () => ({ name: `${"b".repeat(64)}.png` }));
+    const snap = {
+      root: { tag: "body", rect: { x: 0, y: 0, w: 100, h: 100 }, children: [img(`data:image/png;base64,${"A".repeat(7_000_000)}`)] },
+    } as unknown as CaptureSnapshot;
+    const report = await resolveCaptureImages([snap], { store });
+    expect(report.skipped[0]?.reason).toBe("larger than 5 MB");
+    expect(store).not.toHaveBeenCalled();
+  });
 });
