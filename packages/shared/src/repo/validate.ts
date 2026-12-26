@@ -28,6 +28,7 @@ import {
   FORWARD_DIR,
   MANIFEST_FILE,
   assetsDir,
+  byCodeUnit,
   fileNameForId,
   type CollectionKey,
 } from "./layout.js";
@@ -191,7 +192,7 @@ function checkAssets(
   const present = new Set<string>();
   let names: string[] = [];
   try {
-    names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).sort();
+    names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).sort(byCodeUnit);
   } catch {
     // no assets directory
   }
@@ -271,7 +272,7 @@ function jsonFiles(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isFile() && d.name.endsWith(".json"))
       .map((d) => d.name)
-      .sort();
+      .sort(byCodeUnit);
   } catch {
     return [];
   }

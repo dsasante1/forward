@@ -64,6 +64,7 @@ import {
   FORWARD_GITATTRIBUTES,
   MANIFEST_FILE,
   assetsDir,
+  byCodeUnit,
   collectionDir,
   fileNameForId,
   type CollectionKey,
@@ -1062,7 +1063,7 @@ export class RepoStore {
     const dir = assetsDir(this.root);
     let names: string[];
     try {
-      names = readdirSync(dir).filter((n) => AssetName.safeParse(n).success).sort();
+      names = readdirSync(dir).filter((n) => AssetName.safeParse(n).success).sort(byCodeUnit);
     } catch {
       return [];
     }
@@ -1352,7 +1353,7 @@ function listJson(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isFile() && d.name.endsWith(".json"))
       .map((d) => d.name)
-      .sort();
+      .sort(byCodeUnit);
   } catch {
     return [];
   }
@@ -1363,7 +1364,7 @@ function listDirs(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
-      .sort();
+      .sort(byCodeUnit);
   } catch {
     return [];
   }
