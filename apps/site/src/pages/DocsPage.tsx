@@ -1662,6 +1662,10 @@ export function DocsPage() {
                     <td>FORWARD_CAPTURE_BIN</td>
                     <td>Path to a specific forward-capture companion to run, e.g. for air-gapped setups.</td>
                   </tr>
+                  <tr>
+                    <td>FORWARD_PERF</td>
+                    <td>Set to <code className="d-code">1</code> to make <code className="d-code">forward serve</code> print its API request count, errors and average and maximum latency to stderr, at most once a minute.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
