@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -27,6 +27,7 @@ import {
   type AssetInfo,
 } from "../assets.js";
 import { isIsoDay } from "../gantt.js";
+import { newId } from "../ids.js";
 import {
   MAX_IMPORT_ELEMENTS,
   designHash,
@@ -986,7 +987,7 @@ export class RepoStore {
       infraFlows: this.readAll("infraFlows", InfraFlow),
     });
     const cp = Checkpoint.parse({
-      id: `cp_${randomUUID()}`,
+      id: newId("cp"),
       ...clean,
       author: this.author,
       changes: changesOf(snapshot),

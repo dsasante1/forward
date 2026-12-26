@@ -33,6 +33,7 @@ import {
   imageSize,
   infraToComponentMermaid,
   mapSnapshot,
+  newId,
   newTask,
   placeSnapshots,
   scaleToFit,
@@ -178,11 +179,6 @@ function ok(data: unknown) {
 /** Error tool result the agent can read and relay to the user. */
 function fail(message: string) {
   return { content: [{ type: "text" as const, text: message }], isError: true };
-}
-
-/** A client-side id for a new infra node/edge, mirroring the canvas' scheme. */
-function genId(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
 /** Default size for a new element: text sized to fit its content, anything else 120×40. */
@@ -815,7 +811,7 @@ server.registerTool(
     try {
       const node = InfraNode.parse({
         ...fields,
-        id: id ?? genId("infra"),
+        id: id ?? newId("infra"),
         x: x ?? 80,
         y: y ?? 80,
         updatedAt: new Date().toISOString(),
@@ -851,7 +847,7 @@ server.registerTool(
     try {
       const edge = InfraEdge.parse({
         ...fields,
-        id: id ?? genId("edge"),
+        id: id ?? newId("edge"),
         updatedAt: new Date().toISOString(),
       });
       await saveInfraEdge(getConfig(), edge);
@@ -941,7 +937,7 @@ server.registerTool(
     try {
       const entity = Entity.parse({
         ...fields,
-        id: id ?? genId("entity"),
+        id: id ?? newId("entity"),
         x: x ?? 80,
         y: y ?? 80,
         updatedAt: new Date().toISOString(),
@@ -987,7 +983,7 @@ server.registerTool(
     try {
       const relation = EntityRelation.parse({
         ...fields,
-        id: id ?? genId("rel"),
+        id: id ?? newId("rel"),
         updatedAt: new Date().toISOString(),
       });
       await saveEntityRelation(getConfig(), relation);
@@ -1092,7 +1088,7 @@ server.registerTool(
       await checkEndpoints(getConfig(), (fields.tools ?? []).map((t) => t.endpointId));
       const server = McpServerNode.parse({
         ...fields,
-        id: id ?? genId("mcp"),
+        id: id ?? newId("mcp"),
         x: x ?? 80,
         y: y ?? 80,
         updatedAt: new Date().toISOString(),
@@ -1141,7 +1137,7 @@ server.registerTool(
     try {
       const agent = AgentNode.parse({
         ...fields,
-        id: id ?? genId("agent"),
+        id: id ?? newId("agent"),
         x: x ?? 80,
         y: y ?? 80,
         updatedAt: new Date().toISOString(),
@@ -1276,7 +1272,7 @@ server.registerTool(
       const cfg = getConfig();
       const flow = InfraFlow.parse({
         ...fields,
-        id: id ?? genId("flow"),
+        id: id ?? newId("flow"),
         updatedAt: new Date().toISOString(),
       });
       await checkEndpoints(cfg, flow.steps.map((st) => st.endpointId));
@@ -1419,7 +1415,7 @@ server.registerTool(
       const size = master ? { width: master.width, height: master.height } : defaultSize(fields.type, fields.text, fields.style);
       const element = DesignElement.parse({
         ...fields,
-        id: genId("el"),
+        id: newId("el"),
         x: relative ? parent!.x + x : x,
         y: relative ? parent!.y + y : y,
         width: width ?? size.width,
@@ -1502,7 +1498,7 @@ server.registerTool(
         const master = componentId ? byId.get(componentId) : undefined;
         const size = master ? { width: master.width, height: master.height } : defaultSize(item.type, item.text, item.style);
         const el = DesignElement.parse({
-          id: genId("el"),
+          id: newId("el"),
           type: item.type,
           name: item.name ?? (item.text ? item.text.slice(0, 80) : item.type),
           x: (parent?.x ?? 0) + item.x,
@@ -1673,7 +1669,7 @@ server.registerTool(
       }
       const size = scaleToFit(info.width, info.height, maxSide ?? 480);
       const el = DesignElement.parse({
-        id: genId("el"),
+        id: newId("el"),
         type: "rectangle",
         name: name ?? (label ? `image ${label}` : "image"),
         x: x ?? 0,

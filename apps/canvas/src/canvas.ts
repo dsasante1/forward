@@ -20,6 +20,7 @@ import {
   applyTaskChange,
   entityToMermaid,
   flowToMermaid,
+  newId,
   newTask,
   paintOrder,
   withoutBinding,
@@ -1477,7 +1478,7 @@ async function addInfraNodeOnCanvas(): Promise<void> {
   const cx = (box.width / 2 - panX) / zoom - infraPanX;
   const cy = (box.height / 2 - panY) / zoom - infraPanY;
   const node: InfraNode = {
-    id: `infra_${Date.now().toString(36)}`,
+    id: newId("infra"),
     kind: "service",
     label,
     description: "",
@@ -1575,7 +1576,7 @@ async function completeLink(fromId: string, toId: string): Promise<void> {
     return; // cancelled
   }
   const edge: InfraEdge = {
-    id: `edge_${Date.now().toString(36)}`,
+    id: newId("edge"),
     from: fromId,
     to: toId,
     ...(label.trim() ? { label: label.trim() } : {}),
@@ -1829,7 +1830,7 @@ async function addEntityOnCanvas(): Promise<void> {
   const cy = (box.height / 2 - panY) / zoom - entityPanY;
   const width = 180;
   const entity: Entity = {
-    id: `entity_${Date.now().toString(36)}`,
+    id: newId("entity"),
     name,
     fields: [{ name: "id", type: "uuid", keys: ["PK"] }],
     description: "",
@@ -1962,7 +1963,7 @@ async function completeEntityRelation(fromId: string, toId: string): Promise<voi
     return; // cancelled
   }
   const relation: EntityRelation = {
-    id: `rel_${Date.now().toString(36)}`,
+    id: newId("rel"),
     from: fromId,
     to: toId,
     fromCardinality: "exactly-one",
@@ -2321,7 +2322,7 @@ async function insertImageAt(file: Blob, cx: number, cy: number, forceParentId?:
   const image = await storeImage(file, alt);
   if (!image) return;
   const size = scaleToFit(image.naturalWidth, image.naturalHeight, 480);
-  const id = `el_${Date.now().toString(36)}`;
+  const id = newId("el");
   const base = newElement(id, "rectangle", Math.round(cx - size.width / 2), Math.round(cy - size.height / 2));
   const sized: DesignElement = {
     ...base,
@@ -2885,7 +2886,7 @@ svg.addEventListener("pointerdown", (e) => {
   }
 
   if (tool !== "select") {
-    const id = `el_${Date.now().toString(36)}`;
+    const id = newId("el");
     gesture = {
       kind: "create",
       type: tool,
@@ -3375,7 +3376,7 @@ function addElementAt(
   y: number,
   forceParentId?: string,
 ): void {
-  const id = `el_${Date.now().toString(36)}`;
+  const id = newId("el");
   const [w, h] = defaultSize(type);
   const sized: DesignElement = {
     ...newElement(id, type, Math.round(x), Math.round(y)),
@@ -3679,7 +3680,7 @@ function groupSelectedLayers(): void {
   const y = Math.min(...members.map((el) => el.y));
   const right = Math.max(...members.map((el) => el.x + el.width));
   const bottom = Math.max(...members.map((el) => el.y + el.height));
-  const id = `el_${Date.now().toString(36)}`;
+  const id = newId("el");
   const bounds = { x, y, width: Math.max(8, right - x), height: Math.max(8, bottom - y) };
   const parents = new Set(members.map((el) => el.parentId));
   const excluded = new Set(roots.flatMap((root) => [root, ...descendants(root, elements.values())]));
@@ -4066,7 +4067,7 @@ function placeInstance(): void {
     notify("Select a component first (◆ Comp), then place an instance.");
     return;
   }
-  const id = `el_${Date.now().toString(36)}`;
+  const id = newId("el");
   const inst = DesignElement.parse({
     ...master,
     id,
@@ -5677,7 +5678,7 @@ async function createFlow(): Promise<void> {
   )?.trim();
   if (!name) return;
   const flow: InfraFlow = {
-    id: `flow_${Date.now().toString(36)}`,
+    id: newId("flow"),
     name,
     description: "",
     steps: [],

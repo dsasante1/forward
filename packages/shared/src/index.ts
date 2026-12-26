@@ -5,6 +5,7 @@ export * from "./design-fit.js";
 export * from "./design-import.js";
 export * from "./entity.js";
 export * from "./gantt.js";
+export * from "./ids.js";
 export * from "./infra-flow.js";
 export * from "./realtime.js";
 export * from "./schema.js";
