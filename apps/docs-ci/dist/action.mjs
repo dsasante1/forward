@@ -13230,11 +13230,21 @@ async function unbindApiFromElement(cfg, elementId, version2) {
     ...version2.endpoint?.title ? { title: version2.endpoint.title } : {}
   });
 }
-async function fetchInfra(cfg) {
+async function fetchInfraBundle(cfg) {
   const body = await get(cfg, "/infra");
   return {
     nodes: parseAll(body?.nodes ?? [], InfraNode),
-    edges: parseAll(body?.edges ?? [], InfraEdge)
+    edges: parseAll(body?.edges ?? [], InfraEdge),
+    flows: parseAll(body?.flows ?? [], InfraFlow),
+    entities: parseAll(body?.entities ?? [], Entity),
+    relations: parseAll(body?.relations ?? [], EntityRelation)
+  };
+}
+async function fetchInfra(cfg) {
+  const body = await fetchInfraBundle(cfg);
+  return {
+    nodes: body.nodes,
+    edges: body.edges
   };
 }
 async function saveInfraNode(cfg, node2) {
@@ -13247,10 +13257,10 @@ async function saveInfraFlow(cfg, flow) {
   await request(cfg, "PUT", `/infra/flows/${encodeURIComponent(flow.id)}`, flow);
 }
 async function fetchEntities(cfg) {
-  const body = await get(cfg, "/infra");
+  const body = await fetchInfraBundle(cfg);
   return {
-    entities: parseAll(body?.entities ?? [], Entity),
-    relations: parseAll(body?.relations ?? [], EntityRelation)
+    entities: body.entities,
+    relations: body.relations
   };
 }
 async function saveEntity(cfg, entity) {
@@ -14507,6 +14517,23 @@ var DOMAIN = {
 function projectTimeline(root, limit = 500) {
   if (!isGitRepo(root))
     return [];
+  const head = git(root, ["rev-parse", "HEAD"]) ?? "";
+  const status = git(root, ["status", "--porcelain=v1", "-uall", "-z", "--", FORWARD_DIR]) ?? "";
+  const pendingEntries = status.split("\0").filter((entry) => entry.length >= 4);
+  const signature = pendingEntries.map((entry) => {
+    const path = entry.slice(3);
+    try {
+      const st = statSync2(join3(root, path), { bigint: true });
+      return `${entry}:${st.mtimeNs}:${st.size}`;
+    } catch {
+      return `${entry}:deleted`;
+    }
+  }).join("\0");
+  const mailmap = mtimeOf(join3(root, ".mailmap"));
+  const cacheKey = `${head}\0${signature}\0${resolveAuthor(root)}\0${mailmap}`;
+  const cached2 = timelineCache.get(`${root}\0${limit}`);
+  if (cached2?.key === cacheKey)
+    return cached2.events.map((event) => ({ ...event }));
   const commits = [];
   const log = git(root, [
     "log",
@@ -14540,7 +14567,6 @@ function projectTimeline(root, limit = 500) {
       events.push({ ...e, seq: ++seq });
     }
   }
-  const status = git(root, ["status", "--porcelain=v1", "-uall", "-z", "--", FORWARD_DIR]);
   const pending = [];
   for (const entry of (status ?? "").split("\0")) {
     if (entry.length < 4)
@@ -14563,8 +14589,11 @@ function projectTimeline(root, limit = 500) {
   for (const e of eventsFor(root, pending, self, mtime, "Uncommitted")) {
     events.push({ ...e, seq: ++seq });
   }
-  return events.sort((a, b) => b.timestamp - a.timestamp || b.seq - a.seq);
+  const sorted = events.sort((a, b) => b.timestamp - a.timestamp || b.seq - a.seq);
+  timelineCache.set(`${root}\0${limit}`, { key: cacheKey, events: sorted });
+  return sorted.map((event) => ({ ...event }));
 }
+var timelineCache = /* @__PURE__ */ new Map();
 function relOf(path) {
   const prefix = `${FORWARD_DIR}/`;
   if (!path || !path.startsWith(prefix) || !path.endsWith(".json"))
@@ -14653,6 +14682,7 @@ function createRepoRouter(store) {
     routes.push({ method, pattern: new RegExp(`^${path.replace(/:\w+/g, SEG)}$`), handler });
   };
   on("GET", "/elements", () => store.listElements());
+  on("GET", "/elements/:id", ([id]) => store.getElement(id));
   on("POST", "/elements/import", (_p, body) => store.importDesign(body));
   on("POST", "/elements/batch", (_p, body) => store.saveElements(body));
   on("PUT", "/elements/:id", (_p, body) => store.saveElement(body));

@@ -150,6 +150,20 @@ describe("repo mode through forward-core/api", () => {
     expect((await api.fetchElements(cfg)).map((e) => e.id).sort()).toEqual(["child", "frame"]);
   });
 
+  it("fetches a single element without listing the collection", async () => {
+    await api.saveElement(cfg, el("one"));
+    const requests: string[] = [];
+    const transport = cfg.transport!;
+    cfg.transport = async (request) => {
+      requests.push(request.path);
+      return transport(request);
+    };
+    const found = await api.fetchElement(cfg, "one");
+    expect(found?.id).toBe("one");
+    expect(await api.fetchElement(cfg, "missing")).toBeUndefined();
+    expect(requests).toEqual(["/elements/one", "/elements/missing"]);
+  });
+
   it("keeps odd ids inside their directory", async () => {
     const id = "../../etc/passwd";
     await api.saveElement(cfg, el(id));
@@ -182,6 +196,13 @@ describe("git integration", () => {
     expect(events.filter((e) => e.domain === "design" && e.action === "modified")).toHaveLength(0);
     expect(events.find((e) => e.domain === "infra")).toMatchObject({ action: "created", author: "Ada" });
     expect((await api.fetchProjectTimeline(cfg)).length).toBe(events.length);
+  });
+
+  it("invalidates the cached project timeline when a dirty record changes", async () => {
+    await api.saveElement(cfg, el("live", { name: "Before" }));
+    expect(projectTimeline(root).some((event) => event.title === "Before")).toBe(true);
+    await api.saveElement(cfg, el("live", { name: "After update" }));
+    expect(projectTimeline(root).some((event) => event.title === "After update")).toBe(true);
   });
 
   it("diffs a past ref against the working tree into a PR digest", async () => {
