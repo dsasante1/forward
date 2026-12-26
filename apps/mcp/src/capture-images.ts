@@ -26,6 +26,7 @@ export interface ResolveImagesReport {
 }
 
 const MAX_IMAGES = 200;
+const IMAGE_CONCURRENCY = 4;
 
 /** Fill `node.image` in place for every `<img>` with a fetchable `src`. */
 export async function resolveCaptureImages(
@@ -56,29 +57,46 @@ export async function resolveCaptureImages(
       return undefined;
     }
   };
-  for (const node of nodes) {
-    const src = node.attrs!.src!;
-    let pending = bySrc.get(src);
-    if (!pending) {
-      if (bySrc.size >= max) {
-        report.skipped.push({ src: shortSrc(src), reason: `over the ${max}-image limit` });
-        continue;
+  // Capture pages can contain many distinct images. Keep network and image
+  // buffers bounded while avoiding one full request latency per image.
+  let next = 0;
+  const worker = async () => {
+    while (next < nodes.length) {
+      const node = nodes[next++];
+      if (!node) continue;
+      const src = node.attrs!.src!;
+      let pending = bySrc.get(src);
+      if (!pending) {
+        if (bySrc.size >= max) {
+          report.skipped.push({ src: shortSrc(src), reason: `over the ${max}-image limit` });
+          continue;
+        }
+        pending = resolveOne(src);
+        bySrc.set(src, pending);
       }
-      pending = resolveOne(src);
-      bySrc.set(src, pending);
+      const image = await pending;
+      if (image) node.image = image;
     }
-    const image = await pending;
-    if (image) node.image = image;
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, nodes.length) }, worker));
   return report;
 }
 
 /** Bytes for an http(s) or data: URL, refusing anything else and anything too big. */
 async function load(src: string, doFetch: typeof fetch, timeoutMs: number): Promise<Uint8Array> {
   if (src.startsWith("data:")) {
+    // Reject obviously oversized URLs before allocating the decoded buffer:
+    // base64 expands bytes by 4/3, percent-encoding by up to 3x. This is only
+    // an early bound; the decoded-size check below remains authoritative.
+    const base64 = /^data:[^;,]*;base64,/.test(src.slice(0, 512));
+    if (src.length > Math.ceil(MAX_ASSET_BYTES * (base64 ? 4 / 3 : 3)) + 512) {
+      throw new Error("larger than 5 MB");
+    }
     const m = /^data:[^;,]*(;base64)?,(.*)$/s.exec(src);
     if (!m) throw new Error("malformed data: URL");
-    return m[1] ? base64ToBytes(m[2]!) : new TextEncoder().encode(decodeURIComponent(m[2]!));
+    const bytes = m[1] ? base64ToBytes(m[2]!) : new TextEncoder().encode(decodeURIComponent(m[2]!));
+    if (bytes.length > MAX_ASSET_BYTES) throw new Error("larger than 5 MB");
+    return bytes;
   }
   const url = new URL(src);
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(`${url.protocol} URLs aren't fetched`);
